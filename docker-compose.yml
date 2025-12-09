@@ -1,0 +1,70 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: finance_app
+    restart: unless-stopped
+    volumes:
+      - ./:/var/www
+    networks:
+      - finance_net
+
+  nginx:
+    image: nginx:latest
+    container_name: finance_nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - finance_net
+
+  mysql:
+    image: mysql:8
+    container_name: finance_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: finance
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: finance
+      MYSQL_PASSWORD: finance
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - finance_net
+
+  redis:
+    image: redis:alpine
+    container_name: finance_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - finance_net
+
+  horizon:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: finance_horizon
+    command: php artisan horizon
+    volumes:
+      - ./:/var/www
+    depends_on:
+      - redis
+      - app
+    networks:
+      - finance_net
+
+volumes:
+  mysql_data:
+
+networks:
+  finance_net:
+    driver: bridge
